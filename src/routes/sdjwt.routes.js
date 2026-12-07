@@ -4,9 +4,11 @@ import {
   getMasterCredential,
   createInitialCredentials,
   getStoredDisclosures,
+  getPendingMapLands,
+  addMapCredentials,
 } from '../services/credential-storage.service.js';
 
-import { env } from '../config/jwtkeys.config.js';
+import { env, logger } from '../config/jwtkeys.config.js';
 
 import {
   sdJwtVerifySchema,
@@ -19,6 +21,59 @@ import { getFarmerClaims } from '../services/farmer-claims.service.js';
 import { getLandMaps } from '../services/georegistry.service.js';
 
 const router = Router();
+
+// Farmers whose missing maps are being fetched right now, so two
+// parallel /share calls don't store the same maps twice.
+const mapRetriesInProgress = new Set();
+
+
+// Best effort: if earlier maps could not be fetched (GeoRegistry was down),
+// try again and add them. Never fails the /share request.
+async function retryPendingMaps(master) {
+  if (mapRetriesInProgress.has(master.correlation_id)) {
+    return;
+  }
+
+  mapRetriesInProgress.add(master.correlation_id);
+
+  try {
+    const lands = await getPendingMapLands(master.correlation_id);
+
+    if (!lands) {
+      return;
+    }
+
+    const { maps, failedLands } = await getLandMaps(lands);
+
+    // GeoRegistry still down for every land: nothing to store, try next time.
+    if (
+      Object.keys(maps).length === 0 &&
+      failedLands.length === Object.keys(lands).length
+    ) {
+      return;
+    }
+
+    await addMapCredentials({
+      correlationId: master.correlation_id,
+      farmerId: master.farmer_id,
+      lands,
+      maps,
+      stillPendingLands: failedLands,
+    });
+
+    logger.info(
+      { farmerId: master.farmer_id, added: Object.keys(maps) },
+      'Pending land maps added',
+    );
+  } catch (error) {
+    logger.warn(
+      { farmerId: master.farmer_id, err: error.message },
+      'Retry of pending land maps failed; issuing without them',
+    );
+  } finally {
+    mapRetriesInProgress.delete(master.correlation_id);
+  }
+}
 
 router.use(
   express.json({
@@ -77,14 +132,16 @@ router.post('/share', async (req, res, next) => {
     if (!master) {
       const farmerResult = await getFarmerClaims(frCentralId);
 
-      // One GeoRegistry call per land. Only happens on the first request;
-      // later requests reuse the stored map disclosures.
-      const maps = await getLandMaps(farmerResult.claims);
+      // One GeoRegistry call per land. If GeoRegistry is down, the
+      // credential is issued without those maps and they are added
+      // on a later request (see retryPendingMaps).
+      const { maps, failedLands } = await getLandMaps(farmerResult.claims);
 
       await createInitialCredentials({
         farmerId: frCentralId,
         claims: farmerResult.claims,
         maps,
+        pendingMapLands: failedLands,
       });
 
       // Read the newly created master record.
@@ -95,6 +152,9 @@ router.post('/share', async (req, res, next) => {
           'Master credential was not found after creation',
         );
       }
+    } else {
+      // Later request: add any maps that could not be fetched before.
+      await retryPendingMaps(master);
     }
 
     // 3. Read stored disclosures (demographic, land, crop, map)
