@@ -9,7 +9,7 @@ import { correlationId } from "./middleware/correlation-id.js";
 import { notFoundHandler, errorHandler } from "./middleware/error-handler.js";
 
 import sdjwtRoutes from "./routes/sdjwt.routes.js";
-import farmerRouter from './routes/farmer.routes.js';
+import farmerRouter from "./routes/farmer.routes.js";
 
 export function createApp() {
   const app = express();
@@ -68,12 +68,13 @@ export function createApp() {
       message: limitMessage("RATE_LIMITED", "Too many requests"),
     }),
   );
-app.use(express.json());
+
+  // CHANGED: was express.json() with the default 100kb limit, which
+  // rejected large SD-JWTs on /verify before the router's own limit applied.
+  app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
+
   app.use("/api/v1/sdjwt", sdjwtRoutes);
-  app.use(
-    '/api/v1/farmer',
-    farmerRouter,
-);
+  app.use("/api/v1/farmer", farmerRouter);
 
   app.get("/health", (_req, res) => {
     res.status(200).json({

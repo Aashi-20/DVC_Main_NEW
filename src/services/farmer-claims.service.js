@@ -7,13 +7,29 @@ const FARMER_QUERY = `
     SELECT
         fr_central_id,
         farmer_name_eng,
+        farmer_name_local,
         identifier_name_eng,
+        identifier_name_local,
         gender,
         farmer_dob,
         age,
         farmer_category,
-
         total_ownership_area,
+        is_adult,
+        is_resident,
+        is_female_farmer,
+        is_marginal_farmer,
+        is_small_farmer,
+        is_general,
+        is_obc,
+        is_sc,
+        is_st,
+        is_tenant,
+        is_land_owner,
+
+        farmer_land_ownership_registry_id,
+        farm_id,
+        extent_assign_area_in_hectare,
         plot_state_name,
         plot_state_lgd_code,
         plot_district_name,
@@ -23,7 +39,9 @@ const FARMER_QUERY = `
         plot_village_name,
         plot_village_lgd_code,
         survey_number,
+        is_single_owner,
 
+        cs_primary_id,
         season,
         year,
         crop_class_id,
@@ -197,46 +215,102 @@ function createCropKey(row) {
 
 function buildFarmerClaims(row) {
     return removeMissingValues({
-        frCentralId:
-            normaliseString(
-                row.fr_central_id,
-            ),
+        // credType: 'demographic',
 
-        farmerNameEng:
-            normaliseString(
-                row.farmer_name_eng,
-            ),
+        // credId: normaliseString(
+        //     row.fr_central_id,
+        // ),
 
-        identifierNameEng:
-            normaliseString(
-                row.identifier_name_eng,
-            ),
+        frCentralId: normaliseString(
+            row.fr_central_id,
+        ),
 
-        gender:
-            normaliseString(
-                row.gender,
-            ),
+        farmerNameEng: normaliseString(
+            row.farmer_name_eng,
+        ),
 
-        farmerDob:
-            normaliseDate(
-                row.farmer_dob,
-            ),
+        farmerNameLocal: normaliseString(
+            row.farmer_name_local,
+        ),
 
-        age:
-            row.age,
+        identifierNameEng: normaliseString(
+            row.identifier_name_eng,
+        ),
 
-        farmerCategory:
-            normaliseString(
-                row.farmer_category,
-            ),
+        identifierNameLocal: normaliseString(
+            row.identifier_name_local,
+        ),
+
+        gender: normaliseString(
+            row.gender,
+        ),
+
+        farmerDob: normaliseDate(
+            row.farmer_dob,
+        ),
+
+        age: row.age,
+
+        farmerCategory: normaliseString(
+            row.farmer_category,
+        ),
+
+        totalOwnershipArea:
+            row.total_ownership_area,
+
+        isAdult:
+            row.is_adult,
+
+        isResident:
+            row.is_resident,
+
+        isFemaleFarmer:
+            row.is_female_farmer,
+
+        isMarginalFarmer:
+            row.is_marginal_farmer,
+
+        isSmallFarmer:
+            row.is_small_farmer,
+
+        isGeneral:
+            row.is_general,
+
+        isObc:
+            row.is_obc,
+
+        isSc:
+            row.is_sc,
+
+        isSt:
+            row.is_st,
+
+        isTenant:
+            row.is_tenant,
+
+        isLandOwner:
+            row.is_land_owner,
     });
 }
 
 
 function buildLandClaim(row) {
     return removeMissingValues({
-        totalOwnershipArea:
-            row.total_ownership_area,
+
+        // credType: 'land',
+
+        // credId: normaliseCode(
+        //     row.farmer_land_ownership_registry_id,
+        // ),
+        farmerLandOwnershipRegistryId:
+            normaliseCode(
+                row.farmer_land_ownership_registry_id,
+            ),
+
+        farmeId:
+            normaliseCode(
+                row.farm_id,
+            ),
 
         stateName:
             normaliseString(
@@ -282,6 +356,12 @@ function buildLandClaim(row) {
             normaliseString(
                 row.survey_number,
             ),
+
+        extentAssignAreaInHectare:
+            row.extent_assign_area_in_hectare,
+
+        isSingleOwner:
+            row.is_single_owner,
     });
 }
 
@@ -291,6 +371,16 @@ function buildCropClaim(row) {
         /*
          * These fields link the crop back to its land.
          */
+                // credType: 'crop',
+
+        // credId: normaliseCode(
+        //     row.cs_primary_id,
+        // ),
+        csPrimaryId:
+            normaliseCode(
+                row.cs_primary_id,
+            ),
+
         villageLgdCode:
             normaliseCode(
                 row.plot_village_lgd_code,

@@ -19,5 +19,12 @@ export const parsed = z
         RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(60),
 
         REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).default(20_000),
+
+
+        // GeoRegistry (land maps)
+        GEOREGISTRY_BASE_URL: z.string().url(),
+        GEOREGISTRY_USERNAME: z.string().min(1),
+        GEOREGISTRY_PASSWORD: z.string().min(1),
+        GEOREGISTRY_TIMEOUT_MS: z.coerce.number().int().min(1000).default(15_000),        
     })
     .safeParse(process.env);
